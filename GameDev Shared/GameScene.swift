@@ -9,117 +9,68 @@ import SpriteKit
 
 class GameScene: SKScene {
     
+    let loadButton = SKShapeNode(rectOf: CGSize(width: 200, height: 50),cornerRadius: 10)
     
-    fileprivate var label : SKLabelNode?
-    fileprivate var spinnyNode : SKShapeNode?
-
-    
-    class func newGameScene() -> GameScene {
-        // Load 'GameScene.sks' as an SKScene.
-        guard let scene = SKScene(fileNamed: "GameScene") as? GameScene else {
-            print("Failed to load GameScene.sks")
-            abort()
-        }
-        
-        // Set the scale mode to scale to fit the window
-        scene.scaleMode = .aspectFill
-        
-        return scene
-    }
-    
-    func setUpScene() {
-        // Get label node from scene and store it for use later
-        self.label = self.childNode(withName: "//helloLabel") as? SKLabelNode
-        if let label = self.label {
-            label.alpha = 0.0
-            label.run(SKAction.fadeIn(withDuration: 2.0))
-        }
-        
-        // Create shape node to use during mouse interaction
-        let w = (self.size.width + self.size.height) * 0.05
-        self.spinnyNode = SKShapeNode.init(rectOf: CGSize.init(width: w, height: w), cornerRadius: w * 0.3)
-        
-        if let spinnyNode = self.spinnyNode {
-            spinnyNode.lineWidth = 4.0
-            spinnyNode.run(SKAction.repeatForever(SKAction.rotate(byAngle: CGFloat(Double.pi), duration: 1)))
-            spinnyNode.run(SKAction.sequence([SKAction.wait(forDuration: 0.5),
-                                              SKAction.fadeOut(withDuration: 0.5),
-                                              SKAction.removeFromParent()]))
-        }
-    }
+    let player = SKSpriteNode(imageNamed: "playerShip")
     
     override func didMove(to view: SKView) {
-        self.setUpScene()
-    }
-
-    func makeSpinny(at pos: CGPoint, color: SKColor) {
-        if let spinny = self.spinnyNode?.copy() as! SKShapeNode? {
-            spinny.position = pos
-            spinny.strokeColor = color
-            self.addChild(spinny)
-        }
-    }
-    
-    override func update(_ currentTime: TimeInterval) {
-        // Called before each frame is rendered
-    }
-}
-
-#if os(iOS) || os(tvOS)
-// Touch-based event handling
-extension GameScene {
-
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if let label = self.label {
-            label.run(SKAction.init(named: "Pulse")!, withKey: "fadeInOut")
-        }
+        LoadButton()
+        loadBackground()
+        loadPlayer()
         
-        for t in touches {
-            self.makeSpinny(at: t.location(in: self), color: SKColor.green)
+    }
+    
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let touch = touches.first else {return }
+        let location = touch.location(in: self)
+        let touchedNodes = nodes(at: location)
+        
+        for node in touchedNodes {
+            if node.name == "loadButton" {
+                // Add a visual feedback (like a scale down effect)
+                if let parent = player.parent {
+                    player.removeFromParent()
+                }
+                            let scaleDown = SKAction.scale(to: 0.9, duration: 0.1)
+                            let scaleUp = SKAction.scale(to: 1.0, duration: 0.1)
+                            let sequence = SKAction.sequence([scaleDown, scaleUp])
+                            loadButton.run(sequence)
+            }
         }
     }
     
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
-            self.makeSpinny(at: t.location(in: self), color: SKColor.blue)
-        }
+    func LoadButton() {
+        loadButton.zPosition = 1
+        loadButton.position = CGPoint(x: frame.midX, y: frame.midY)
+        loadButton.name = "loadButton"
+        
+        let buttonLabel = SKLabelNode(text: "Start Game")
+              buttonLabel.fontName = "AvenirNext-Bold"
+              buttonLabel.fontSize = 24
+              buttonLabel.fontColor = .white
+              buttonLabel.position = CGPoint(x: 0, y: -buttonLabel.frame.size.height/2) // Center the label
+        loadButton.addChild(buttonLabel)
+        
+        self.addChild(loadButton)
     }
     
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
-            self.makeSpinny(at: t.location(in: self), color: SKColor.red)
-        }
+    
+    func loadBackground() {
+        let background = SKSpriteNode(imageNamed: "background")
+        background.size = self.size
+        background.position = CGPoint(x: self.size.width/2, y: self.size.height/2) // gives center
+        //Layering of objects
+        background.zPosition = 0
+        self.addChild(background)
     }
     
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for t in touches {
-            self.makeSpinny(at: t.location(in: self), color: SKColor.red)
-        }
+    func loadPlayer() {
+        
+        player.setScale(1.0)
+        player.position = CGPoint(x: self.size.width/2, y: self.size.height * 0.2)
+        player.zPosition = 2
+        self.addChild(player)
     }
     
-   
+    
 }
-#endif
-
-#if os(OSX)
-// Mouse-based event handling
-extension GameScene {
-
-    override func mouseDown(with event: NSEvent) {
-        if let label = self.label {
-            label.run(SKAction.init(named: "Pulse")!, withKey: "fadeInOut")
-        }
-        self.makeSpinny(at: event.location(in: self), color: SKColor.green)
-    }
-    
-    override func mouseDragged(with event: NSEvent) {
-        self.makeSpinny(at: event.location(in: self), color: SKColor.blue)
-    }
-    
-    override func mouseUp(with event: NSEvent) {
-        self.makeSpinny(at: event.location(in: self), color: SKColor.red)
-    }
-
-}
-#endif
-
