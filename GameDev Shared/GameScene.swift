@@ -12,24 +12,44 @@ class GameScene: SKScene {
     let background = SKSpriteNode(imageNamed: "background")
     let player = SKSpriteNode(imageNamed: "playerShip")
     let bulletSound = SKAction.playSoundFileNamed("laser", waitForCompletion: false)
+//    let enemyShipSound = SKAction.playSoundFileNamed("flybys", waitForCompletion: false)
+    
     let gameArea: CGRect
-    //To avoid assets from leaving the screen based on difference devices need to defined a game area and can use custom rects that have the size of the screen ?? Dynamic - I dont want Fixed
+    
+    // Helper functions
+    func random() -> CGFloat {
+        return CGFloat.random(in: 0...1)
+    }
+    
+    func random(min: CGFloat, max: CGFloat) -> CGFloat {
+        return CGFloat.random(in: min...max)
+    }
     
     override init(size: CGSize) {
-        // Define a target aspect ratio (e.g., 16:9) and compute a playable game area within the scene size
-        let targetAspect: CGFloat = 16.0/9.0
-        let currentAspect = size.width / size.height
-        if currentAspect > targetAspect {
-            // Scene is wider than target: pillarbox left/right
-            let playableWidth = size.height * targetAspect
-            let margin = (size.width - playableWidth) / 2
-            gameArea = CGRect(x: margin, y: 0, width: playableWidth, height: size.height)
-        } else {
-            // Scene is taller than target: letterbox top/bottom
-            let playableHeight = size.width / targetAspect
-            let margin = (size.height - playableHeight) / 2
-            gameArea = CGRect(x: 0, y: margin, width: size.width, height: playableHeight)
-        }
+        // Choose a target aspect per device family (iPhone ≈ 16:9, iPad ≈ 4:3)
+        let targetAspect: CGFloat = {
+            #if os(iOS)
+            switch UIDevice.current.userInterfaceIdiom {
+            case .pad:
+                return 4.0/3.0
+            default:
+                return 16.0/9.0
+            }
+            #else
+            // Fallback for other platforms
+            return 16.0/9.0
+            #endif
+        }()
+
+        // Compute the largest rectangle of the target aspect that fits inside the scene
+        let playableWidth  = min(size.width,  size.height * targetAspect)
+        let playableHeight = min(size.height, size.width  / targetAspect)
+
+        // Center the playable area in the scene
+        let originX = (size.width  - playableWidth)  / 2
+        let originY = (size.height - playableHeight) / 2
+
+        gameArea = CGRect(x: originX, y: originY, width: playableWidth, height: playableHeight)
         super.init(size: size)
     }
     
@@ -38,13 +58,19 @@ class GameScene: SKScene {
     }
     
     override func didMove(to view: SKView) {
-        
-        
         loadBackground()
         loadPlayer()
-        
+        startNewlevel()
     }
-
+    
+    func startNewlevel() {
+        let spawn = SKAction.run(spawnEnemy)
+        let wait = SKAction.wait(forDuration: 1)
+        let spawnSequence = SKAction.sequence([spawn,wait])
+        let spawnLoop = SKAction.repeatForever(spawnSequence)
+        self.run(spawnLoop)
+    }
+    
 
     func loadBackground() {
         background.size = self.size
@@ -58,11 +84,12 @@ class GameScene: SKScene {
         
         player.setScale(1.0)
         player.position = CGPoint(x: self.size.width/2, y: self.size.height * 0.2)
+        print("1. Player Starting Position: X:\(player.position.x) | Y:\(player.position.y)")
         player.zPosition = 2
         self.addChild(player)
     }
     
-    //Experiment with firing bullets in loops, 3 bullets , different combinations
+    // TODO: Experiment with firing bullets in loops, 3 bullets , different combinations
     func fireBullet() {
         let bullet = SKSpriteNode(imageNamed: "bullet")
         bullet.setScale(1)
@@ -75,6 +102,33 @@ class GameScene: SKScene {
         let bulletSequence = SKAction.sequence([bulletSound,moveBullet,deleteBullet])
         bullet.run(bulletSequence)
         
+    }
+    
+    
+    func spawnEnemy() {
+        //The enemy is going to spawn from a random position
+        let randomXStart = random(min: gameArea.minX, max: gameArea.maxX)
+        let randomXEnd = random(min: gameArea.minX, max: gameArea.maxX)
+        let startPoint = CGPoint(x: randomXStart, y: self.size.height * 1.2)
+        //The enemy is going to move to random postion down the screen
+        let endPoint = CGPoint(x: randomXEnd, y: -self.size.height * 0.2)
+        
+        let enemyShip = SKSpriteNode(imageNamed: "enemyShip")
+        enemyShip.setScale(1)
+        enemyShip.position = startPoint
+        enemyShip.zPosition = 2
+        self.addChild(enemyShip)
+        let moveEnemy = SKAction.move(to: endPoint, duration: 1.5)
+        let deleteEnemy = SKAction.removeFromParent()
+        
+        let enemySequence = SKAction.sequence([moveEnemy,deleteEnemy])
+        enemyShip.run(enemySequence)
+        
+//    TODO: I dont understand the math concept
+        let dx = endPoint.x - startPoint.x
+        let dy = endPoint.y - startPoint.y
+        let amountToRotate = atan2(dy, dx)
+        enemyShip.zRotation = amountToRotate
     }
     
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
