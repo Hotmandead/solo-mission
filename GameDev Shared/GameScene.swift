@@ -7,12 +7,22 @@
 
 import SpriteKit
 
-class GameScene: SKScene {
+//TODO: Implement collision in the game with bullets
+
+class GameScene: SKScene,SKPhysicsContactDelegate {
     
     let background = SKSpriteNode(imageNamed: "background")
     let player = SKSpriteNode(imageNamed: "playerShip")
     let bulletSound = SKAction.playSoundFileNamed("laser", waitForCompletion: false)
-//    let enemyShipSound = SKAction.playSoundFileNamed("flybys", waitForCompletion: false)
+
+    //This is called it mask
+    struct PhysicsCategories {
+        static let None: UInt32   = 0
+        static let Player: UInt32 = 0x1 << 0
+        static let Bullet: UInt32 = 0x1 << 1
+        static let Enemy: UInt32  = 0x1 << 2
+    }
+    
     
     let gameArea: CGRect
     
@@ -58,14 +68,70 @@ class GameScene: SKScene {
     }
     
     override func didMove(to view: SKView) {
-        loadBackground()
-        loadPlayer()
+        
+        self.physicsWorld.contactDelegate = self
+    
         startNewlevel()
     }
     
+    
+    func didBegin(_ contact: SKPhysicsContact) {
+        var body1 = SKPhysicsBody()
+        var body2 = SKPhysicsBody()
+        
+        //Which Ever has the lowest categoy number assign it to body 1
+        if contact.bodyA.categoryBitMask < contact.bodyB.categoryBitMask {
+            body1 = contact.bodyA
+            body2 = contact.bodyB
+        }else {
+            body1 = contact.bodyB
+            body2 = contact.bodyA
+        }
+        
+        if body1.categoryBitMask == PhysicsCategories.Player && body2.categoryBitMask == PhysicsCategories.Enemy {
+            //If the player has hit the enemy
+            if body1.node != nil {
+                spawnExplosion(spawnPosition: body1.node!.position)
+            }
+            
+            if body2.node != nil {
+                spawnExplosion(spawnPosition: body2.node!.position)
+
+            }
+            
+            body1.node?.removeFromParent()
+            body2.node?.removeFromParent()
+        }
+        
+        if body1.categoryBitMask == PhysicsCategories.Bullet && body2.categoryBitMask == PhysicsCategories.Enemy && (body2.node?.position.y)! < self.size.height {
+            
+            //Bullet hits enemy
+            if body2.node != nil {
+                spawnExplosion(spawnPosition: body2.node!.position)
+            }
+            body1.node?.removeFromParent()
+            body2.node?.removeFromParent()
+        }
+        
+    }
+    func spawnExplosion(spawnPosition: CGPoint){
+        let explosion = SKSpriteNode(imageNamed: "explosion")
+        explosion.position = spawnPosition
+        explosion.zPosition = 3
+        self.addChild(explosion)
+        
+        let scaleIn = SKAction.scale(by: 1, duration: 0.1)
+        let fadeOut = SKAction.fadeOut(withDuration: 0.1)
+        let delete = SKAction.removeFromParent()
+        let explosionSequence = SKAction.sequence([scaleIn,fadeOut,delete])
+        explosion.run(explosionSequence)
+    }
+    
     func startNewlevel() {
+        loadBackground()
+        loadPlayer()
         let spawn = SKAction.run(spawnEnemy)
-        let wait = SKAction.wait(forDuration: 1)
+        let wait = SKAction.wait(forDuration: 2)
         let spawnSequence = SKAction.sequence([spawn,wait])
         let spawnLoop = SKAction.repeatForever(spawnSequence)
         self.run(spawnLoop)
@@ -86,6 +152,9 @@ class GameScene: SKScene {
         player.position = CGPoint(x: self.size.width/2, y: self.size.height * 0.2)
         print("1. Player Starting Position: X:\(player.position.x) | Y:\(player.position.y)")
         player.zPosition = 2
+        player.physicsBody = SKPhysicsBody(rectangleOf: player.size)
+        player.physicsBody?.affectedByGravity = false
+        player.physicsBody!.categoryBitMask = PhysicsCategories.Player
         self.addChild(player)
     }
     
@@ -95,6 +164,11 @@ class GameScene: SKScene {
         bullet.setScale(1)
         bullet.position = player.position
         bullet.zPosition = 1
+        bullet.physicsBody = SKPhysicsBody(rectangleOf: bullet.size)
+        bullet.physicsBody?.affectedByGravity = false
+        bullet.physicsBody!.categoryBitMask = PhysicsCategories.Bullet
+        bullet.physicsBody!.collisionBitMask = PhysicsCategories.None
+        bullet.physicsBody!.contactTestBitMask = PhysicsCategories.Enemy
         self.addChild(bullet)
         
         let moveBullet = SKAction.moveTo(y: self.size.height + bullet.size.height, duration: 1)
@@ -113,23 +187,31 @@ class GameScene: SKScene {
         //The enemy is going to move to random postion down the screen
         let endPoint = CGPoint(x: randomXEnd, y: -self.size.height * 0.2)
         
-        let enemyShip = SKSpriteNode(imageNamed: "enemyShip")
-        enemyShip.setScale(1)
-        enemyShip.position = startPoint
-        enemyShip.zPosition = 2
-        self.addChild(enemyShip)
+        let enemy = SKSpriteNode(imageNamed: "enemyShip")
+        enemy.setScale(1)
+        enemy.position = startPoint
+        enemy.zPosition = 2
+        enemy.physicsBody = SKPhysicsBody(rectangleOf: enemy.size)
+        enemy.physicsBody?.affectedByGravity = false
+        enemy.physicsBody?.categoryBitMask = PhysicsCategories.Enemy
+        enemy.physicsBody?.collisionBitMask = PhysicsCategories.None
+        enemy.physicsBody?.contactTestBitMask = PhysicsCategories.Player | PhysicsCategories.Bullet
+        
+        
+        self.addChild(enemy)
         let moveEnemy = SKAction.move(to: endPoint, duration: 1.5)
         let deleteEnemy = SKAction.removeFromParent()
         
         let enemySequence = SKAction.sequence([moveEnemy,deleteEnemy])
-        enemyShip.run(enemySequence)
+        enemy.run(enemySequence)
         
 //    TODO: I dont understand the math concept
         let dx = endPoint.x - startPoint.x
         let dy = endPoint.y - startPoint.y
         let amountToRotate = atan2(dy, dx)
-        enemyShip.zRotation = amountToRotate
+        enemy.zRotation = amountToRotate
     }
+    
     
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         fireBullet()
@@ -139,8 +221,10 @@ class GameScene: SKScene {
         for touch in touches {
             let location = touch.location(in: self)
             let prevLocation = touch.previousLocation(in: self)
-            let amountDragged = location.x - prevLocation.x
-            player.position.x += amountDragged
+            let xDragged = location.x - prevLocation.x
+            let yDragged = location.y - prevLocation.y
+            player.position.x += xDragged
+            player.position.y += yDragged
             
             // Clamp horizontally within the game area
             if player.position.x > gameArea.maxX - player.size.width / 2 {

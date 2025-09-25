@@ -16,8 +16,10 @@
 			membershipExceptions = (
 				Actions.sks,
 				Assets.xcassets,
+				flybys.wav,
 				GameScene.sks,
 				GameScene.swift,
+				laser.mp3,
 			);
 			target = D79EB7162E7EBF340080CE31 /* GameDev iOS */;
 		};
