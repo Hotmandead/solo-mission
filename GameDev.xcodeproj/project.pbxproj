@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		D7A347442E87E9410068ACA8 /* NotoSans.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D7A3473E2E87E9410068ACA8 /* NotoSans.ttf */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		D79EB7172E7EBF340080CE31 /* GameDev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GameDev.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D7A3473E2E87E9410068ACA8 /* NotoSans.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = NotoSans.ttf; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -55,6 +60,7 @@
 		D79EB7092E7EBF330080CE31 = {
 			isa = PBXGroup;
 			children = (
+				D7A3473E2E87E9410068ACA8 /* NotoSans.ttf */,
 				D79EB70E2E7EBF330080CE31 /* GameDev Shared */,
 				D79EB7192E7EBF340080CE31 /* GameDev iOS */,
 				D79EB7182E7EBF340080CE31 /* Products */,
@@ -133,6 +139,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D7A347442E87E9410068ACA8 /* NotoSans.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -157,6 +164,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GameDev-iOS-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;
@@ -190,6 +198,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GameDev-iOS-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UIMainStoryboardFile = Main;

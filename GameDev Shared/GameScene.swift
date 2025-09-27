@@ -11,10 +11,19 @@ import SpriteKit
 
 class GameScene: SKScene,SKPhysicsContactDelegate {
     
+    var levelNumber = 0
+    var gameScore = 0
+    var livesNumber = 3
+    
+    let scoreLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
+    let liveslabel = SKLabelNode(fontNamed: "NotoSans-Medium")
+    let levelNumberLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
+    
     let background = SKSpriteNode(imageNamed: "background")
     let player = SKSpriteNode(imageNamed: "playerShip")
     let bulletSound = SKAction.playSoundFileNamed("laser", waitForCompletion: false)
-
+    let gameArea: CGRect
+    
     //This is called it mask
     struct PhysicsCategories {
         static let None: UInt32   = 0
@@ -23,17 +32,6 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         static let Enemy: UInt32  = 0x1 << 2
     }
     
-    
-    let gameArea: CGRect
-    
-    // Helper functions
-    func random() -> CGFloat {
-        return CGFloat.random(in: 0...1)
-    }
-    
-    func random(min: CGFloat, max: CGFloat) -> CGFloat {
-        return CGFloat.random(in: min...max)
-    }
     
     override init(size: CGSize) {
         // Choose a target aspect per device family (iPhone ≈ 16:9, iPad ≈ 4:3)
@@ -70,7 +68,11 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     override func didMove(to view: SKView) {
         
         self.physicsWorld.contactDelegate = self
-    
+        gScoreLabel()
+        gLivesLabel()
+        gLevelNumberLabel()
+        loadBackground()
+        loadPlayer()
         startNewlevel()
     }
     
@@ -89,6 +91,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         }
         
         if body1.categoryBitMask == PhysicsCategories.Player && body2.categoryBitMask == PhysicsCategories.Enemy {
+            startNewlevel()
             //If the player has hit the enemy
             if body1.node != nil {
                 spawnExplosion(spawnPosition: body1.node!.position)
@@ -101,10 +104,12 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
             
             body1.node?.removeFromParent()
             body2.node?.removeFromParent()
+           
         }
         
         if body1.categoryBitMask == PhysicsCategories.Bullet && body2.categoryBitMask == PhysicsCategories.Enemy && (body2.node?.position.y)! < self.size.height {
             
+            addScore()
             //Bullet hits enemy
             if body2.node != nil {
                 spawnExplosion(spawnPosition: body2.node!.position)
@@ -114,6 +119,8 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         }
         
     }
+   
+    
     func spawnExplosion(spawnPosition: CGPoint){
         let explosion = SKSpriteNode(imageNamed: "explosion")
         explosion.position = spawnPosition
@@ -126,17 +133,6 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         let explosionSequence = SKAction.sequence([scaleIn,fadeOut,delete])
         explosion.run(explosionSequence)
     }
-    
-    func startNewlevel() {
-        loadBackground()
-        loadPlayer()
-        let spawn = SKAction.run(spawnEnemy)
-        let wait = SKAction.wait(forDuration: 2)
-        let spawnSequence = SKAction.sequence([spawn,wait])
-        let spawnLoop = SKAction.repeatForever(spawnSequence)
-        self.run(spawnLoop)
-    }
-    
 
     func loadBackground() {
         background.size = self.size
@@ -201,8 +197,8 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         self.addChild(enemy)
         let moveEnemy = SKAction.move(to: endPoint, duration: 1.5)
         let deleteEnemy = SKAction.removeFromParent()
-        
-        let enemySequence = SKAction.sequence([moveEnemy,deleteEnemy])
+        let loseALife = SKAction.run(loseLife)
+        let enemySequence = SKAction.sequence([moveEnemy,deleteEnemy,loseALife])
         enemy.run(enemySequence)
         
 //    TODO: I dont understand the math concept
@@ -237,6 +233,89 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         }
     }
     
+    func gScoreLabel() {
+        scoreLabel.text = "Score: 0"
+        scoreLabel.fontSize = 70
+        scoreLabel.color = SKColor.white
+        scoreLabel.horizontalAlignmentMode = .left
+        scoreLabel.position = CGPoint(x: self.size.width * 0.05, y: self.size.height * 0.9)
+        scoreLabel.zPosition = 100
+        self.addChild(scoreLabel)
+    }
+    
+    func gLivesLabel() {
+        liveslabel.text = "Lives: 0"
+        liveslabel.fontSize = 70
+        liveslabel.color = SKColor.white
+        liveslabel.horizontalAlignmentMode = .right
+        liveslabel.position = CGPoint(x: self.size.width * 0.95, y: self.size.height * 0.9)
+        liveslabel.zPosition = 100
+        self.addChild(liveslabel)
+    }
+    
+    func startNewlevel() {
+        levelNumber += 1
+        levelNumberLabel.text = "Level: \(levelNumber)"
+        // TODO: Study this code and other posibilities
+        if self.action(forKey: "spawningEnemies") != nil {
+            self.removeAction(forKey: "spawningEnemies")
+        }
+        
+        var levelDuration = TimeInterval()
+        
+        switch levelNumber {
+        case 1: levelDuration = 2
+        case 2: levelDuration = 1.7
+        case 3: levelDuration = 1.4
+        case 4: levelDuration = 1.1
+        case 5: levelDuration = 0.8
+        default:
+            levelDuration = 0.5
+            print("cannot find level info")
+        }
+        print("Level: \(levelNumber)-Speed \(levelDuration)")
+        let spawn = SKAction.run(spawnEnemy)
+        let wait = SKAction.wait(forDuration: levelDuration)
+        let spawnSequence = SKAction.sequence([spawn,wait])
+        let spawnLoop = SKAction.repeatForever(spawnSequence)
+        self.run(spawnLoop,withKey: "spawningEnemies")
+    }
+    
+    func addScore() {
+        gameScore += 1
+        scoreLabel.text = "Score: \(gameScore)"
+
+        if gameScore == 5 || gameScore == 10 || gameScore == 15{
+            startNewlevel()
+        }
+    }
+    
+    func loseLife() {
+        livesNumber -= 1
+        liveslabel.text = "Lives: \(livesNumber)"
+        let scaleUp = SKAction.scale(by: 1.5, duration: 0.2)
+        let scaleDown = SKAction.scale(by: 1.0/1.5, duration: 0.2)
+        let scaleSequence = SKAction.sequence([scaleUp,scaleDown])
+        liveslabel.run(scaleSequence)
+    }
+    
+    // Helper functions
+    func random() -> CGFloat {
+        return CGFloat.random(in: 0...1)
+    }
+    
+    func random(min: CGFloat, max: CGFloat) -> CGFloat {
+        return CGFloat.random(in: min...max)
+    }
+    
+    func gLevelNumberLabel() {
+        levelNumberLabel.text = "Level \(levelNumber)"
+        levelNumberLabel.fontSize = 70
+        levelNumberLabel.fontColor = .white
+        levelNumberLabel.position = CGPoint(x: self.size.width / 2, y: self.size.height * 0.9)
+        levelNumberLabel.zPosition = 100
+        self.addChild(levelNumberLabel)
+    }
     
 }
 
