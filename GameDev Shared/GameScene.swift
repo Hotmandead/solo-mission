@@ -17,6 +17,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     
     let scoreLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
     let liveslabel = SKLabelNode(fontNamed: "NotoSans-Medium")
+    let tapToStartLabel = SKLabelNode(fontNamed: "NotoSans-Black")
     let levelNumberLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
     
     let background = SKSpriteNode(imageNamed: "background")
@@ -31,7 +32,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         case afterGame
     }
     
-    var currentGameState = gameState.inGame
+    var currentGameState = gameState.preGame
     
     //This is called it mask
     struct PhysicsCategories {
@@ -82,8 +83,43 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         gLevelNumberLabel()
         loadBackground()
         loadPlayer()
-        startNewlevel()
+        gTapToStartLabel()
+
     }
+    
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if currentGameState == .preGame {
+            StartGame()
+        }
+        
+        else if currentGameState == .inGame {
+            fireBullet()
+        }
+    }
+    
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for touch in touches {
+            let location = touch.location(in: self)
+            let prevLocation = touch.previousLocation(in: self)
+            let xDragged = location.x - prevLocation.x
+//            let yDragged = location.y - prevLocation.y
+            
+            if currentGameState == .inGame {
+                player.position.x += xDragged
+//                player.position.y += yDragged
+            }
+           
+            // Clamp horizontally within the game area
+            if player.position.x > gameArea.maxX - player.size.width / 2 {
+                player.position.x = gameArea.maxX - player.size.width / 2
+            }
+            
+            if player.position.x < gameArea.minX + player.size.width / 2 {
+                player.position.x = gameArea.minX + player.size.width / 2
+            }
+        }
+    }
+    
     
     
     func didBegin(_ contact: SKPhysicsContact) {
@@ -130,6 +166,43 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         
     }
    
+    func StartGame() {
+        currentGameState = .inGame
+        let fadeOut = SKAction.fadeOut(withDuration: 0.5)
+        let delete = SKAction.removeFromParent()
+        let sequence = SKAction.sequence([fadeOut,delete])
+        tapToStartLabel.run(sequence)
+        let moveShipOnScreen = SKAction.moveTo(y: self.size.height * 0.2, duration: 0.5)
+        let startLevelAction = SKAction.run(startNewlevel)
+        let startGameSequence = SKAction.sequence([moveShipOnScreen,startLevelAction])
+        player.run(startGameSequence)
+    }
+    
+    func runGameOver() {
+        currentGameState = gameState.afterGame
+        
+        self.removeAllActions()
+        self.enumerateChildNodes(withName: "Bullet") {
+            bullet, stop in
+            bullet.removeAllActions()
+        }
+        self.enumerateChildNodes(withName: "Enemy") {
+            enemy, stop in
+            enemy.removeAllActions()
+        }
+        
+        let changeSceneAction = SKAction.run(changeScene)
+        let waitToChangeScene = SKAction.wait(forDuration: 1)
+        let changeSceneSequence = SKAction.sequence([waitToChangeScene,changeSceneAction])
+        self.run(changeSceneSequence)
+    }
+    
+    func changeScene () {
+        let sceneMoveTo = GameOverScene(size: self.size)
+        sceneMoveTo.scaleMode = self.scaleMode
+        let myTransition = SKTransition.fade(withDuration: 0.5)
+        self.view?.presentScene(sceneMoveTo,transition: myTransition)
+    }
     
     func spawnExplosion(spawnPosition: CGPoint){
         let explosion = SKSpriteNode(imageNamed: "explosion")
@@ -155,7 +228,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     func loadPlayer() {
         
         player.setScale(1.0)
-        player.position = CGPoint(x: self.size.width/2, y: self.size.height * 0.2)
+        player.position = CGPoint(x: self.size.width/2, y:  0 - player.size.height) // Player Starts at the bottom of the screen
         print("1. Player Starting Position: X:\(player.position.x) | Y:\(player.position.y)")
         player.zPosition = 2
         player.physicsBody = SKPhysicsBody(rectangleOf: player.size)
@@ -181,7 +254,10 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         let moveBullet = SKAction.moveTo(y: self.size.height + bullet.size.height, duration: 1)
         let deleteBullet = SKAction.removeFromParent()
         let bulletSequence = SKAction.sequence([bulletSound,moveBullet,deleteBullet])
-        bullet.run(bulletSequence)
+        if currentGameState == .inGame {
+            bullet.run(bulletSequence)
+        }
+        
         
     }
     
@@ -222,55 +298,6 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         enemy.zRotation = amountToRotate
     }
     
-    
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        if currentGameState == .inGame {
-            fireBullet()
-        }
-    }
-    
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        for touch in touches {
-            let location = touch.location(in: self)
-            let prevLocation = touch.previousLocation(in: self)
-            let xDragged = location.x - prevLocation.x
-            let yDragged = location.y - prevLocation.y
-            
-            if currentGameState == .inGame {
-                player.position.x += xDragged
-                player.position.y += yDragged
-            }
-           
-            // Clamp horizontally within the game area
-            if player.position.x > gameArea.maxX - player.size.width / 2 {
-                player.position.x = gameArea.maxX - player.size.width / 2
-            }
-            
-            if player.position.x < gameArea.minX + player.size.width / 2 {
-                player.position.x = gameArea.minX + player.size.width / 2
-            }
-        }
-    }
-    
-    func gScoreLabel() {
-        scoreLabel.text = "Score: 0"
-        scoreLabel.fontSize = 70
-        scoreLabel.color = SKColor.white
-        scoreLabel.horizontalAlignmentMode = .left
-        scoreLabel.position = CGPoint(x: self.size.width * 0.05, y: self.size.height * 0.9)
-        scoreLabel.zPosition = 100
-        self.addChild(scoreLabel)
-    }
-    
-    func gLivesLabel() {
-        liveslabel.text = "Lives: \(livesNumber)"
-        liveslabel.fontSize = 70
-        liveslabel.color = SKColor.white
-        liveslabel.horizontalAlignmentMode = .right
-        liveslabel.position = CGPoint(x: self.size.width * 0.95, y: self.size.height * 0.9)
-        liveslabel.zPosition = 100
-        self.addChild(liveslabel)
-    }
     
     func startNewlevel() {
         levelNumber += 1
@@ -330,42 +357,77 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     func random(min: CGFloat, max: CGFloat) -> CGFloat {
         return CGFloat.random(in: min...max)
     }
-    
-    func gLevelNumberLabel() {
-        levelNumberLabel.text = "Level \(levelNumber)"
-        levelNumberLabel.fontSize = 70
-        levelNumberLabel.fontColor = .white
-        levelNumberLabel.position = CGPoint(x: self.size.width / 2, y: self.size.height * 0.9)
-        levelNumberLabel.zPosition = 100
-        self.addChild(levelNumberLabel)
-    }
- 
-    func runGameOver() {
-        
-        currentGameState = gameState.afterGame
-        
-        
-        self.removeAllActions()
-        self.enumerateChildNodes(withName: "Bullet") {
-            bullet, stop in
-            bullet.removeAllActions()
-        }
-        self.enumerateChildNodes(withName: "Enemy") {
-            enemy, stop in
-            enemy.removeAllActions()
-        }
-        
-        let changeSceneAction = SKAction.run(changeScene)
-        let waitToChangeScene = SKAction.wait(forDuration: 1)
-        let changeSceneSequence = SKAction.sequence([waitToChangeScene,changeSceneAction])
-        self.run(changeSceneSequence)
-    }
-    
-    func changeScene () {
-        let sceneMoveTo = GameOverScene(size: self.size)
-        sceneMoveTo.scaleMode = self.scaleMode
-        let myTransition = SKTransition.fade(withDuration: 0.5)
-        self.view?.presentScene(sceneMoveTo,transition: myTransition)
-    }
 }
 
+extension GameScene {
+    
+    func gLevelNumberLabel() {
+        configureLabel(
+            levelNumberLabel,
+            text: "level: \(levelNumber)",
+            fontSize: 70,
+            color: .white,
+            position: CGPoint(x: self.size.width / 2, y: self.size.height * 0.9),
+            zPosition: 100)
+    }
+ 
+    func gTapToStartLabel () {
+        configureLabel(tapToStartLabel,
+                       text: "Tap To Start",
+                       fontSize: 150,
+                       color: .white,
+                       position: CGPoint(x: self.size.width/2, y: self.size.height/2),
+                       zPosition: 100)
+        tapToStartLabel.alpha = 0
+        let fadeIn = SKAction.fadeIn(withDuration: 0.3)
+        tapToStartLabel.run(fadeIn)
+        
+    }
+    
+    func gScoreLabel() {
+        configureLabel(scoreLabel,
+                       text: "Score: 0",
+                       fontSize: 70, color: .white,
+                       position: CGPoint(x: self.size.width * 0.05, y: self.size.height + scoreLabel.frame.size.height),
+                       zPosition: 100,
+                       horizontalAlignment:.left)
+        let moveToScreen = SKAction.moveTo(y: self.size.height * 0.9, duration: 0.5)
+        scoreLabel.run(moveToScreen)
+    }
+    
+    func gLivesLabel() {
+        configureLabel(liveslabel,
+                       text: "Lives: \(livesNumber)",
+                       fontSize: 70, color: .white,
+                       position: CGPoint(x: self.size.width * 0.95, y: self.size.height + liveslabel.frame.size.height),
+                       zPosition: 100,
+                       horizontalAlignment:.right)
+        let moveToScreen = SKAction.moveTo(y: self.size.height * 0.9, duration: 0.5)
+        liveslabel.run(moveToScreen)
+    }
+    
+    
+    
+    // Centralized label configuration helper
+    private func configureLabel(
+        _ label: SKLabelNode,
+        text: String,
+        fontSize: CGFloat,
+        color: SKColor,
+        position: CGPoint,
+        zPosition: CGFloat,
+        horizontalAlignment: SKLabelHorizontalAlignmentMode? = nil
+    ) {
+        label.text = text
+        label.fontSize = fontSize
+        label.fontColor = color
+        label.position = position
+        label.zPosition = zPosition
+        if let alignment = horizontalAlignment {
+            label.horizontalAlignmentMode = alignment
+        }
+        if label.parent == nil {
+            self.addChild(label)
+        }
+    }
+}
