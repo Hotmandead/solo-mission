@@ -20,20 +20,22 @@ class GameOverScene: SKScene {
         self.addChild(background)
         
         let gameOverLabel = SKLabelNode(fontNamed: "NotoSans-Black")
-        gameOverLabel.text = "Game Over"
-        gameOverLabel.fontSize = 200
-        gameOverLabel.fontColor = .white
-        gameOverLabel.position = CGPoint(x: self.size.width * 0.5, y: self.size.height * 0.7)
-        gameOverLabel.zPosition = 1
-        self.addChild(gameOverLabel)
+        configureLabel(gameOverLabel,
+                       text: "Game Over",
+                       fontSize: 200,
+                       color: .white,
+                       position: CGPoint(x: self.size.width * 0.5, y: self.size.height * 0.7),
+                       zPosition: 1)
+        
         
         let scoreLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
-        scoreLabel.text = "Score: \(gameScore)"
-        scoreLabel.fontSize = 125
-        scoreLabel.fontColor = .white
-        scoreLabel.position = CGPoint(x: self.size.width/2, y: self.size.height * 0.55)
-        scoreLabel.zPosition = 1
-        self.addChild(scoreLabel)
+        configureLabel(scoreLabel,
+                       text: "Score: \(gameScore)",
+                       fontSize: 125,
+                       color: .white,
+                       position: CGPoint(x: self.size.width/2, y: self.size.height * 0.55),
+                       zPosition: 1)
+        
         
         let defaults = UserDefaults()
         var highScore = defaults.integer(forKey: "highScoreSaved")
@@ -75,4 +77,29 @@ class GameOverScene: SKScene {
     }
     
     
+}
+
+extension GameOverScene {
+    // Centralized label configuration helper
+    private func configureLabel(
+        _ label: SKLabelNode,
+        text: String,
+        fontSize: CGFloat,
+        color: SKColor,
+        position: CGPoint,
+        zPosition: CGFloat,
+        horizontalAlignment: SKLabelHorizontalAlignmentMode? = nil
+    ) {
+        label.text = text
+        label.fontSize = fontSize
+        label.fontColor = color
+        label.position = position
+        label.zPosition = zPosition
+        if let alignment = horizontalAlignment {
+            label.horizontalAlignmentMode = alignment
+        }
+        if label.parent == nil {
+            self.addChild(label)
+        }
+    }
 }
