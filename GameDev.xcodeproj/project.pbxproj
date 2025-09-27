@@ -22,6 +22,7 @@
 				Actions.sks,
 				Assets.xcassets,
 				flybys.wav,
+				GameOverScene.swift,
 				GameScene.sks,
 				GameScene.swift,
 				laser.mp3,

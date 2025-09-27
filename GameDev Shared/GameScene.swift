@@ -7,12 +7,12 @@
 
 import SpriteKit
 
-//TODO: Implement collision in the game with bullets
+var gameScore = 0
 
 class GameScene: SKScene,SKPhysicsContactDelegate {
     
     var levelNumber = 0
-    var gameScore = 0
+    
     var livesNumber = 3
     
     let scoreLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
@@ -23,6 +23,15 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     let player = SKSpriteNode(imageNamed: "playerShip")
     let bulletSound = SKAction.playSoundFileNamed("laser", waitForCompletion: false)
     let gameArea: CGRect
+    
+    // This is one possible way to maintain game states || user defaults
+    enum gameState {
+        case preGame
+        case inGame
+        case afterGame
+    }
+    
+    var currentGameState = gameState.inGame
     
     //This is called it mask
     struct PhysicsCategories {
@@ -66,7 +75,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     }
     
     override func didMove(to view: SKView) {
-        
+        gameScore = 0
         self.physicsWorld.contactDelegate = self
         gScoreLabel()
         gLivesLabel()
@@ -85,13 +94,12 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         if contact.bodyA.categoryBitMask < contact.bodyB.categoryBitMask {
             body1 = contact.bodyA
             body2 = contact.bodyB
-        }else {
+        } else {
             body1 = contact.bodyB
             body2 = contact.bodyA
         }
         
         if body1.categoryBitMask == PhysicsCategories.Player && body2.categoryBitMask == PhysicsCategories.Enemy {
-            startNewlevel()
             //If the player has hit the enemy
             if body1.node != nil {
                 spawnExplosion(spawnPosition: body1.node!.position)
@@ -99,11 +107,13 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
             
             if body2.node != nil {
                 spawnExplosion(spawnPosition: body2.node!.position)
-
             }
             
             body1.node?.removeFromParent()
             body2.node?.removeFromParent()
+            livesNumber = 0
+            liveslabel.text = "Lives: \(livesNumber)"
+            runGameOver()
            
         }
         
@@ -157,6 +167,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     // TODO: Experiment with firing bullets in loops, 3 bullets , different combinations
     func fireBullet() {
         let bullet = SKSpriteNode(imageNamed: "bullet")
+        bullet.name = "Bullet"
         bullet.setScale(1)
         bullet.position = player.position
         bullet.zPosition = 1
@@ -184,6 +195,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         let endPoint = CGPoint(x: randomXEnd, y: -self.size.height * 0.2)
         
         let enemy = SKSpriteNode(imageNamed: "enemyShip")
+        enemy.name = "Enemy"
         enemy.setScale(1)
         enemy.position = startPoint
         enemy.zPosition = 2
@@ -199,9 +211,11 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         let deleteEnemy = SKAction.removeFromParent()
         let loseALife = SKAction.run(loseLife)
         let enemySequence = SKAction.sequence([moveEnemy,deleteEnemy,loseALife])
-        enemy.run(enemySequence)
+        if currentGameState == .inGame {
+            enemy.run(enemySequence)
+        }
         
-//    TODO: I dont understand the math concept
+        // TODO: I dont understand the math concept
         let dx = endPoint.x - startPoint.x
         let dy = endPoint.y - startPoint.y
         let amountToRotate = atan2(dy, dx)
@@ -210,7 +224,9 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     
     
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        fireBullet()
+        if currentGameState == .inGame {
+            fireBullet()
+        }
     }
     
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -219,9 +235,12 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
             let prevLocation = touch.previousLocation(in: self)
             let xDragged = location.x - prevLocation.x
             let yDragged = location.y - prevLocation.y
-            player.position.x += xDragged
-            player.position.y += yDragged
             
+            if currentGameState == .inGame {
+                player.position.x += xDragged
+                player.position.y += yDragged
+            }
+           
             // Clamp horizontally within the game area
             if player.position.x > gameArea.maxX - player.size.width / 2 {
                 player.position.x = gameArea.maxX - player.size.width / 2
@@ -244,7 +263,7 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     }
     
     func gLivesLabel() {
-        liveslabel.text = "Lives: 0"
+        liveslabel.text = "Lives: \(livesNumber)"
         liveslabel.fontSize = 70
         liveslabel.color = SKColor.white
         liveslabel.horizontalAlignmentMode = .right
@@ -297,6 +316,10 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         let scaleDown = SKAction.scale(by: 1.0/1.5, duration: 0.2)
         let scaleSequence = SKAction.sequence([scaleUp,scaleDown])
         liveslabel.run(scaleSequence)
+        
+        if livesNumber == 0 {
+            runGameOver()
+        }
     }
     
     // Helper functions
@@ -316,6 +339,33 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
         levelNumberLabel.zPosition = 100
         self.addChild(levelNumberLabel)
     }
+ 
+    func runGameOver() {
+        
+        currentGameState = gameState.afterGame
+        
+        
+        self.removeAllActions()
+        self.enumerateChildNodes(withName: "Bullet") {
+            bullet, stop in
+            bullet.removeAllActions()
+        }
+        self.enumerateChildNodes(withName: "Enemy") {
+            enemy, stop in
+            enemy.removeAllActions()
+        }
+        
+        let changeSceneAction = SKAction.run(changeScene)
+        let waitToChangeScene = SKAction.wait(forDuration: 1)
+        let changeSceneSequence = SKAction.sequence([waitToChangeScene,changeSceneAction])
+        self.run(changeSceneSequence)
+    }
     
+    func changeScene () {
+        let sceneMoveTo = GameOverScene(size: self.size)
+        sceneMoveTo.scaleMode = self.scaleMode
+        let myTransition = SKTransition.fade(withDuration: 0.5)
+        self.view?.presentScene(sceneMoveTo,transition: myTransition)
+    }
 }
 
