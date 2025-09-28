@@ -20,7 +20,6 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     let tapToStartLabel = SKLabelNode(fontNamed: "NotoSans-Black")
     let levelNumberLabel = SKLabelNode(fontNamed: "NotoSans-Medium")
     
-    let background = SKSpriteNode(imageNamed: "background")
     let player = SKSpriteNode(imageNamed: "playerShip")
     let bulletSound = SKAction.playSoundFileNamed("laser", waitForCompletion: false)
     let gameArea: CGRect
@@ -116,6 +115,31 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
             
             if player.position.x < gameArea.minX + player.size.width / 2 {
                 player.position.x = gameArea.minX + player.size.width / 2
+            }
+        }
+    }
+    
+    var lastUpdateTime:TimeInterval = 0
+    var deltaFrameTime:TimeInterval = 0
+    var amountToMovePerSecond: CGFloat = 600.0
+    
+    // TODO: Watch video 6 again and study this code in detail later on
+    // Runs FPS part of the game loop perframe
+    override func update(_ currentTime: TimeInterval) {
+        if lastUpdateTime == 0 {
+            lastUpdateTime = currentTime
+        }else {
+            deltaFrameTime = currentTime - lastUpdateTime
+            lastUpdateTime = currentTime
+        }
+        let amountToMoveBackground = amountToMovePerSecond * CGFloat(deltaFrameTime)
+        self.enumerateChildNodes(withName: "Background") {
+            background, stop in
+            if self.currentGameState == .inGame {
+                background.position.y -= amountToMoveBackground
+            }
+            if background.position.y < -self.size.height {
+                background.position.y += self.size.height * 2
             }
         }
     }
@@ -218,11 +242,17 @@ class GameScene: SKScene,SKPhysicsContactDelegate {
     }
 
     func loadBackground() {
-        background.size = self.size
-        background.position = CGPoint(x: self.size.width/2, y: self.size.height/2) // gives center
-        //Layering of objects
-        background.zPosition = 0
-        self.addChild(background)
+        
+        for i in 0...1 {
+            let background = SKSpriteNode(imageNamed: "background")
+            background.name = "Background"
+            background.size = self.size
+            background.anchorPoint = CGPoint(x: 0.5, y: 0)
+            background.position = CGPoint(x: self.size.width/2, y: self.size.height * CGFloat(i)) // gives center
+            //Layering of objects
+            background.zPosition = 0
+            self.addChild(background)
+        }
     }
     
     func loadPlayer() {
